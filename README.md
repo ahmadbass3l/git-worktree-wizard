@@ -2,6 +2,10 @@
 
 An interactive PowerShell tool for managing Git worktrees. It provides menus for creating, inspecting, and removing worktrees without remembering every Git command.
 
+![Demo of creating a branch and worktree](assets/demo.gif)
+
+The demo uses a disposable repository and sample paths.
+
 ## Requirements
 
 - Windows and Git in `PATH`.
