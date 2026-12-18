@@ -64,6 +64,10 @@ pwsh -NoProfile -File .\tests\Run-Tests.ps1
 
 The tests use temporary local Git repositories and do not require a remote server. To try Windows PowerShell 5.1, replace `pwsh` with `powershell.exe`.
 
+## Inspiration
+
+This tool builds on the bare-repository workflow described in [Git worktree like a boss](https://dev.to/metal3d/git-worktree-like-a-boss-2j1b) by Patrice Ferlet. It extends that workflow with an interactive PowerShell tool for managing worktrees, branches, and submodules on Windows.
+
 ## License
 
 [MIT](LICENSE)
