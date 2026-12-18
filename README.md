@@ -62,11 +62,14 @@ Reload the profile with `. $PROFILE`. Run `gw` from a project folder or worktree
 - Open a tag in a detached worktree.
 - Inspect, initialize, or deinitialize submodules.
 - Push a branch and configure its upstream.
+- Rename a worktree folder without changing its branch.
 - Remove worktrees and branches. Prune stale worktree metadata.
 
 The branch name and worktree folder name can differ. A local branch cannot normally be checked out in more than one worktree at a time. A new branch has no upstream until you push it.
 
 The wizard lists available worktrees from the current Git project. It excludes bare and unavailable worktrees. For removal, it lists worktrees from the selected project. You can also enter a path manually.
+
+To rename a worktree folder, run the wizard outside that worktree, select **Rename a worktree folder**, and enter a new folder name. Close applications using the worktree first. Git cannot move a worktree containing submodules with this command. It also cannot move the main worktree or a locked worktree.
 
 For a new bare project, the default base branch is `development`. The default initial worktree folder matches that branch. The default remote name is `origin`.
 

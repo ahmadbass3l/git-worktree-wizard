@@ -113,11 +113,15 @@ try {
     $fetchOutput = @('3', $project, 'origin', '', '0') | & $shell -NoProfile -File $app | Out-String
     Assert ($fetchOutput.Contains("Fetch, prune tracking refs and fetch tags from origin in ${project}?")) 'Fetch prompt omitted the project path'
     Assert ($fetchOutput -notmatch 'ERROR:') 'Fetch failed'
-    @('5', $project, 'feature/from-head', 'wizard-head', 'W', $base, '', '0') | & $shell -NoProfile -File $app | Out-Null
+    Push-Location $root
+    try { @('5', $project, 'feature/from-head', 'wizard-head', 'W', $base, '', '0') | & $shell -NoProfile -File $app | Out-Null }
+    finally { Pop-Location }
     $fromHead = Join-Path $project 'wizard-head'
     Assert (Test-Path -LiteralPath $fromHead) 'Wizard did not create worktree from another HEAD'
     Assert ((git -C $fromHead rev-parse HEAD) -eq (git -C $base rev-parse HEAD)) 'Worktree uses the wrong starting commit'
-    @('12', $fromHead, '', 'feature/from-head', 'n', '0') | & $shell -NoProfile -File $app | Out-Null
+    Push-Location $root
+    try { @('12', $fromHead, '', 'feature/from-head', 'n', '0') | & $shell -NoProfile -File $app | Out-Null }
+    finally { Pop-Location }
     git --git-dir $remote show-ref --verify --quiet refs/heads/feature/from-head
     Assert ($LASTEXITCODE -ne 0) 'Declined push modified the remote'
     Remove-WizardWorktree -ProjectPath $project -Folder 'wizard-head' -Force $false
@@ -159,6 +163,43 @@ try {
     Remove-WizardWorktree -ProjectPath $project -Folder 'remote branch' -Force $true
     Assert (-not (Test-Path -LiteralPath $opened)) 'Forced removal failed'
 
+    New-WizardWorktree -ProjectPath $project -Folder 'rename original' -Branch 'feature/rename' -StartRef development
+    $renameSource = Join-Path $project 'rename original'
+    $renameDestination = Join-Path $project 'renamed folder'
+    Set-Content -LiteralPath (Join-Path $renameSource 'file.txt') -Value 'staged change'
+    git -C $renameSource add file.txt
+    Set-Content -LiteralPath (Join-Path $renameSource 'untracked.txt') -Value 'untracked change'
+    $failure = $false
+    try { Rename-WizardWorktree $renameSource 'development-current' } catch { $failure = $true }
+    Assert ($failure -and (Test-Path -LiteralPath $renameSource)) 'Existing destination was not refused'
+    $failure = $false
+    try { Rename-WizardWorktree $renameSource '..\outside' } catch { $failure = $true }
+    Assert ($failure -and (Test-Path -LiteralPath $renameSource)) 'A path was accepted as a folder name'
+    Push-Location $project
+    try { $selectedRename = @('17', '1', 'new base name', 'n', '0') | & $shell -NoProfile -File $app | Out-String }
+    finally { Pop-Location }
+    Assert ($selectedRename.Contains("Rename worktree folder $base to")) 'Rename did not use the selected worktree'
+    Assert (Test-Path -LiteralPath $base) 'Declined selected rename moved the worktree'
+    Push-Location $root
+    try {
+        $declinedRename = @('17', $renameSource, 'renamed folder', 'n', '0') | & $shell -NoProfile -File $app | Out-String
+        Assert ($declinedRename.Contains("Rename worktree folder $renameSource to ${renameDestination}?")) 'Rename prompt omitted its paths'
+        Assert (Test-Path -LiteralPath $renameSource) 'Declined rename moved the worktree'
+        $renameOutput = @('17', $renameSource, 'renamed folder', '', '0') | & $shell -NoProfile -File $app | Out-String
+    } finally { Pop-Location }
+    Assert ($renameOutput -notmatch 'ERROR:') "Wizard rename failed: $renameOutput"
+    Assert ((Test-Path -LiteralPath $renameDestination) -and -not (Test-Path -LiteralPath $renameSource)) 'Worktree folder was not renamed'
+    Assert ((git -C $renameDestination branch --show-current) -eq 'feature/rename') 'Rename changed the branch'
+    Assert (((git -C $renameDestination status --porcelain) -join "`n") -match 'M  file.txt') 'Rename lost staged changes'
+    Assert (Test-Path -LiteralPath (Join-Path $renameDestination 'untracked.txt')) 'Rename lost untracked files'
+    Assert (((git -C $project worktree list --porcelain) -join "`n").Contains(($renameDestination -replace '\\', '/'))) 'Git metadata did not record the renamed folder'
+
+    $regularWorktree = Join-Path $root 'regular checkout'
+    git -C $seed worktree add -b feature/regular $regularWorktree development 2>&1 | Out-Null
+    Assert ($LASTEXITCODE -eq 0) 'Failed to create regular-clone worktree fixture'
+    Rename-WizardWorktree $regularWorktree 'regular renamed'
+    Assert ((git -C (Join-Path $root 'regular renamed') branch --show-current) -eq 'feature/regular') 'Rename failed for a regular clone'
+
     $module = Join-Path $root 'submodule source'
     git init -b development $module | Out-Null
     git -C $module config user.name 'Wizard Test'
@@ -180,6 +221,9 @@ try {
         Update-WizardSubmodules -WorktreePath $subWorktree
     } finally { $env:GIT_ALLOW_PROTOCOL = $oldProtocol }
     Assert (Test-Path -LiteralPath (Join-Path $subWorktree 'dependency\module.txt')) 'Submodule was not initialized'
+    $failure = $false
+    try { Rename-WizardWorktree $subWorktree 'submodule renamed' } catch { $failure = $true }
+    Assert ($failure -and (Test-Path -LiteralPath (Join-Path $subWorktree 'dependency\module.txt'))) 'Worktree containing a submodule was moved'
     Get-WizardSubmoduleStatus -WorktreePath $subWorktree
     Disable-WizardSubmodules -WorktreePath $subWorktree -Force $false
     Assert (-not (Test-Path -LiteralPath (Join-Path $subWorktree 'dependency\module.txt'))) 'Submodule was not deinitialized'

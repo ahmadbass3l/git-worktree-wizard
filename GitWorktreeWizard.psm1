@@ -119,6 +119,34 @@ function Publish-WizardBranch {
     Invoke-WizardGit $WorktreePath @('push', '-u', $Remote, "refs/heads/${Branch}:refs/heads/$Branch")
 }
 
+function Get-WizardRenameDestination {
+    param([string]$WorktreePath, [string]$NewName)
+    if ([string]::IsNullOrWhiteSpace($NewName) -or $NewName -in '.', '..' -or
+        $NewName.IndexOfAny([System.IO.Path]::GetInvalidFileNameChars()) -ge 0 -or
+        $NewName.Contains('/') -or $NewName.Contains('\')) {
+        throw 'Enter a folder name, not a path.'
+    }
+    $path = Resolve-WizardPath $WorktreePath
+    $parent = Split-Path -Parent $path
+    if ([string]::IsNullOrWhiteSpace($parent)) { throw "Cannot rename a root directory: $path" }
+    return Join-Path $parent $NewName
+}
+
+function Rename-WizardWorktree {
+    param([string]$WorktreePath, [string]$NewName)
+    $path = Resolve-WizardPath $WorktreePath
+    $destination = Get-WizardRenameDestination $path $NewName
+    if (Test-Path -LiteralPath $destination) { throw "Destination already exists: $destination" }
+    $commonDir = @(Invoke-WizardGit $path @('rev-parse', '--git-common-dir'))
+    if ($commonDir.Count -ne 1) { throw 'Cannot determine the common Git directory.' }
+    $gitDir = if ([System.IO.Path]::IsPathRooted($commonDir[0])) {
+        Resolve-WizardPath $commonDir[0]
+    } else {
+        Resolve-WizardPath (Join-Path $path $commonDir[0])
+    }
+    Invoke-WizardGit (Split-Path -Parent $path) @('--git-dir', $gitDir, 'worktree', 'move', '--', $path, $destination)
+}
+
 function Remove-WizardWorktree {
     param([string]$ProjectPath, [string]$Folder, [bool]$Force)
     $args = @('worktree', 'remove')

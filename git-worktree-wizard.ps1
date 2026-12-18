@@ -136,6 +136,7 @@ Git worktree wizard
 14  Delete a local branch
 15  Delete a remote branch
 16  Prune stale worktree metadata
+17  Rename a worktree folder
  0  Exit
 '@
         $showMenu = $false
@@ -146,7 +147,7 @@ Git worktree wizard
         $showMenu = $true
         continue
     }
-    if ($choice -notmatch '^(?:[1-9]|1[0-6])$') {
+    if ($choice -notmatch '^(?:[1-9]|1[0-7])$') {
         Write-Warning 'Choose an action number, or enter m to show the menu.'
         continue
     }
@@ -305,6 +306,16 @@ Git worktree wizard
                 Get-WizardPrunePreview $project
                 if (Confirm-WizardAction "Prune the stale worktree metadata shown above in ${project}?" $true) {
                     Invoke-WizardPrune $project
+                }
+            }
+            '17' {
+                $path = Resolve-WizardPath (Read-ExistingWorktree (Get-Location).Path 'Worktree path')
+                $name = Read-Required 'New folder name'
+                $destination = Get-WizardRenameDestination $path $name
+                Write-Host 'Close terminals and applications using this worktree before renaming it.'
+                if (Confirm-WizardAction "Rename worktree folder $path to ${destination}?") {
+                    Rename-WizardWorktree $path $name
+                    Write-Host "Worktree folder renamed to $destination. The branch name did not change."
                 }
             }
         }
