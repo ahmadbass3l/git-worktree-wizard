@@ -6,6 +6,24 @@ An interactive PowerShell tool for managing Git worktrees. It provides menus for
 
 The demo uses a disposable repository and sample paths.
 
+## Why use a bare project?
+
+A bare project keeps the shared Git repository separate from the worktree folders:
+
+```text
+my-project\
+|-- .bare\             Git history and shared configuration
+|-- .git               Pointer to .bare
+|-- development\       Worktree for development
+`-- feature-login\     Worktree for a feature branch
+```
+
+Each worktree has its own files and Git index. You can work on multiple branches at the same time without switching branches in one folder. The worktrees share Git history and remotes, so they use less space and need fewer fetches than separate clones.
+
+The bare layout keeps all worktrees as sibling folders. None is the main working checkout, so you can remove one without removing the project repository.
+
+You can also use worktrees with a regular clone. The shared history and simultaneous checkouts are Git worktree benefits, not exclusive to bare repositories. A bare project needs extra setup, and some tools work best when opened in an individual worktree.
+
 ## Requirements
 
 - Windows and Git in `PATH`.
